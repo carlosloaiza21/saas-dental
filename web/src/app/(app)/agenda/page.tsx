@@ -1,0 +1,171 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useMutation, useQuery } from "@apollo/client";
+import FullCalendar from "@fullcalendar/react";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import interactionPlugin from "@fullcalendar/interaction";
+import esLocale from "@fullcalendar/core/locales/es";
+import type { DatesSetArg, EventClickArg, EventDropArg, EventInput } from "@fullcalendar/core";
+import type { DateClickArg, EventResizeDoneArg } from "@fullcalendar/interaction";
+import { AGENDA, DOCTORS, UPDATE_APPOINTMENT } from "@/lib/graphql";
+import { STATUS_LABELS, doctorColor, friendlyError, fullName } from "@/lib/format";
+import type { Appointment, Doctor } from "@/lib/types";
+import { AppointmentModal, type AppointmentDraft } from "@/components/AppointmentModal";
+import { Button, ErrorBox, PageHeader, Select } from "@/components/ui";
+
+const STATUS_CLASS: Record<string, string> = {
+  cancelled: "cita-cancelada",
+  no_show: "cita-no-asistio",
+  completed: "cita-atendida",
+};
+
+export default function AgendaPage() {
+  // Rango visible del calendario: solo pedimos a Hasura las citas de ese rango
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const [doctorFilter, setDoctorFilter] = useState("all");
+  const [draft, setDraft] = useState<AppointmentDraft | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const { data: doctorsData } = useQuery<{ doctors: Doctor[] }>(DOCTORS);
+  const { data, loading } = useQuery<{ appointments: Appointment[] }>(AGENDA, {
+    variables: range ?? undefined,
+    skip: !range,
+  });
+  const [updateAppointment] = useMutation(UPDATE_APPOINTMENT, { refetchQueries: ["Agenda"] });
+
+  const doctors = useMemo(() => doctorsData?.doctors ?? [], [doctorsData]);
+  const colorByDoctor = useMemo(
+    () => Object.fromEntries(doctors.map((d, i) => [d.id, doctorColor(i)])),
+    [doctors],
+  );
+
+  // Convertimos las filas de la BD al formato que entiende FullCalendar
+  const events: EventInput[] = useMemo(
+    () =>
+      (data?.appointments ?? [])
+        .filter((a) => doctorFilter === "all" || a.doctor_id === doctorFilter)
+        .map((a) => ({
+          id: a.id,
+          title: `${fullName(a.patient)}${a.reason ? ` · ${a.reason}` : ""}`,
+          start: a.starts_at,
+          end: a.ends_at,
+          backgroundColor: colorByDoctor[a.doctor_id] ?? "#64748b",
+          borderColor: colorByDoctor[a.doctor_id] ?? "#64748b",
+          classNames: STATUS_CLASS[a.status] ? [STATUS_CLASS[a.status]] : [],
+          // Arrastrar solo citas "vivas"
+          editable: !["cancelled", "no_show", "completed"].includes(a.status),
+          extendedProps: { appointment: a },
+        })),
+    [data, doctorFilter, colorByDoctor],
+  );
+
+  // Arrastrar o estirar una cita = cambiar horario
+  async function move(info: EventDropArg | EventResizeDoneArg) {
+    setError(null);
+    try {
+      await updateAppointment({
+        variables: {
+          id: info.event.id,
+          set: { starts_at: info.event.start!.toISOString(), ends_at: info.event.end!.toISOString() },
+        },
+      });
+    } catch (err) {
+      info.revert(); // regresa la cita a donde estaba
+      setError(friendlyError(err));
+    }
+  }
+
+  const activeDoctors = doctors.filter((d) => d.is_active);
+  const defaultDoctor = doctorFilter !== "all" ? doctorFilter : undefined;
+
+  return (
+    <div>
+      <PageHeader title="Agenda">
+        <Select value={doctorFilter} onChange={(e) => setDoctorFilter(e.target.value)} className="w-auto">
+          <option value="all">Todos los doctores</option>
+          {activeDoctors.map((d) => (
+            <option key={d.id} value={d.id}>
+              {fullName(d)}
+            </option>
+          ))}
+        </Select>
+        <Button
+          onClick={() => {
+            const start = new Date();
+            start.setMinutes(start.getMinutes() < 30 ? 30 : 60, 0, 0);
+            setDraft({ mode: "new", start, end: new Date(start.getTime() + 30 * 60000), doctorId: defaultDoctor });
+          }}
+        >
+          + Nueva cita
+        </Button>
+      </PageHeader>
+
+      {doctors.length > 0 && activeDoctors.length === 0 && (
+        <ErrorBox message="No hay doctores activos. Agrega o activa uno en la sección Doctores." />
+      )}
+      {doctorsData && doctors.length === 0 && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Aún no hay doctores. Ve a <b>Doctores</b> y agrega al menos uno para poder agendar.
+        </div>
+      )}
+      <ErrorBox message={error} />
+
+      {/* Leyenda de colores por doctor y de estados */}
+      <div className="mb-3 mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+        {activeDoctors.map((d) => (
+          <span key={d.id} className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: colorByDoctor[d.id] }} />
+            {fullName(d)}
+          </span>
+        ))}
+        <span className="ml-auto">{loading ? "Actualizando…" : `Tachadas: ${STATUS_LABELS.cancelled} / ${STATUS_LABELS.no_show}`}</span>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-3">
+        <FullCalendar
+          plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
+          locale={esLocale}
+          initialView="timeGridWeek"
+          headerToolbar={{ left: "prev,next today", center: "title", right: "timeGridDay,timeGridWeek,dayGridMonth" }}
+          allDaySlot={false}
+          slotMinTime="07:00:00"
+          slotMaxTime="21:00:00"
+          slotDuration="00:15:00"
+          slotLabelInterval="01:00"
+          nowIndicator
+          height="auto"
+          expandRows
+          selectable
+          selectMirror
+          editable
+          eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+          events={events}
+          datesSet={(arg: DatesSetArg) => {
+            const next = { from: arg.start.toISOString(), to: arg.end.toISOString() };
+            setRange((prev) => (prev?.from === next.from && prev?.to === next.to ? prev : next));
+          }}
+          select={(arg) => {
+            setDraft({ mode: "new", start: arg.start, end: arg.end, doctorId: defaultDoctor });
+            arg.view.calendar.unselect();
+          }}
+          dateClick={(arg: DateClickArg) => {
+            // En vista de mes: clic en un día = cita a las 9:00
+            if (arg.view.type !== "dayGridMonth") return;
+            const start = new Date(arg.date);
+            start.setHours(9, 0, 0, 0);
+            setDraft({ mode: "new", start, end: new Date(start.getTime() + 30 * 60000), doctorId: defaultDoctor });
+          }}
+          eventClick={(arg: EventClickArg) => {
+            setDraft({ mode: "edit", appointment: arg.event.extendedProps.appointment as Appointment });
+          }}
+          eventDrop={move}
+          eventResize={move}
+        />
+      </div>
+
+      <AppointmentModal draft={draft} doctors={doctors} onClose={() => setDraft(null)} />
+    </div>
+  );
+}

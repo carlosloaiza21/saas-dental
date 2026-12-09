@@ -1,0 +1,104 @@
+table:
+  name: doctors
+  schema: public
+object_relationships:
+- name: clinic
+  using:
+    foreign_key_constraint_on: clinic_id
+array_relationships:
+- name: appointments
+  using:
+    foreign_key_constraint_on:
+      column: doctor_id
+      table:
+        name: appointments
+        schema: public
+select_permissions:
+- role: owner
+  permission:
+    columns:
+    - id
+    - user_id
+    - created_at
+    - updated_at
+    - clinic_id
+    - first_name
+    - last_name
+    - professional_licence
+    - phone
+    - email
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+- role: doctor
+  permission:
+    columns:
+    - id
+    - user_id
+    - created_at
+    - updated_at
+    - clinic_id
+    - first_name
+    - last_name
+    - professional_licence
+    - phone
+    - email
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+- role: receptionist
+  permission:
+    columns:
+    - id
+    - user_id
+    - created_at
+    - updated_at
+    - clinic_id
+    - first_name
+    - last_name
+    - professional_licence
+    - phone
+    - email
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+insert_permissions:
+- role: owner
+  permission:
+    check:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    set:
+      clinic_id: X-Hasura-Clinic-Id
+      created_by: X-Hasura-User-Id
+    columns:
+    - user_id
+    - first_name
+    - last_name
+    - professional_licence
+    - phone
+    - email
+    - is_active
+update_permissions:
+- role: owner
+  permission:
+    columns:
+    - user_id
+    - first_name
+    - last_name
+    - professional_licence
+    - phone
+    - email
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    check:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id

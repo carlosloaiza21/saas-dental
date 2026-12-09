@@ -1,0 +1,93 @@
+"use client";
+
+import { useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
+import { Button, ErrorBox, Field, Input } from "@/components/ui";
+
+export default function LoginPage() {
+  const { supabase } = useAuth();
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    setBusy(true);
+
+    if (mode === "login") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setError(error.message === "Invalid login credentials" ? "Correo o contraseña incorrectos." : error.message);
+      } else {
+        window.location.href = "/agenda";
+      }
+    } else {
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error) {
+        setError(error.message);
+      } else if (!data.session) {
+        // Supabase tiene activada la confirmación por correo
+        setInfo("Te mandamos un correo para confirmar tu cuenta. Después inicia sesión.");
+        setMode("login");
+      } else {
+        window.location.href = "/onboarding";
+      }
+    }
+    setBusy(false);
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600 text-2xl text-white">
+            🦷
+          </div>
+          <h1 className="text-xl font-semibold">Agenda dental</h1>
+          <p className="text-sm text-slate-500">
+            {mode === "login" ? "Inicia sesión en tu consultorio" : "Crea tu cuenta"}
+          </p>
+        </div>
+
+        <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <Field label="Correo">
+            <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          </Field>
+          <Field label="Contraseña">
+            <Input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+            />
+          </Field>
+          <ErrorBox message={error} />
+          {info && <div className="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800">{info}</div>}
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? "Un momento…" : mode === "login" ? "Entrar" : "Crear cuenta"}
+          </Button>
+        </form>
+
+        <p className="mt-4 text-center text-sm text-slate-500">
+          {mode === "login" ? "¿No tienes cuenta? " : "¿Ya tienes cuenta? "}
+          <button
+            className="font-medium text-teal-700 hover:underline"
+            onClick={() => {
+              setMode(mode === "login" ? "signup" : "login");
+              setError(null);
+            }}
+          >
+            {mode === "login" ? "Regístrate" : "Inicia sesión"}
+          </button>
+        </p>
+      </div>
+    </main>
+  );
+}

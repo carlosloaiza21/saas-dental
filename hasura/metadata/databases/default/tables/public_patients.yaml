@@ -1,0 +1,183 @@
+table:
+  name: patients
+  schema: public
+object_relationships:
+- name: clinic
+  using:
+    foreign_key_constraint_on: clinic_id
+array_relationships:
+- name: appointments
+  using:
+    foreign_key_constraint_on:
+      column: patient_id
+      table:
+        name: appointments
+        schema: public
+select_permissions:
+- role: owner
+  permission:
+    columns:
+    - id
+    - clinic_id
+    - created_at
+    - updated_at
+    - name
+    - last_name
+    - birth_date
+    - address
+    - phone
+    - email
+    - emergency_contact_name
+    - emergency_contact_number
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+- role: doctor
+  permission:
+    columns:
+    - id
+    - clinic_id
+    - created_at
+    - updated_at
+    - name
+    - last_name
+    - birth_date
+    - address
+    - phone
+    - email
+    - emergency_contact_name
+    - emergency_contact_number
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+- role: receptionist
+  permission:
+    columns:
+    - id
+    - clinic_id
+    - created_at
+    - updated_at
+    - name
+    - last_name
+    - birth_date
+    - address
+    - phone
+    - email
+    - emergency_contact_name
+    - emergency_contact_number
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+insert_permissions:
+- role: owner
+  permission:
+    check:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    set:
+      clinic_id: X-Hasura-Clinic-Id
+      created_by: X-Hasura-User-Id
+    columns:
+    - name
+    - last_name
+    - birth_date
+    - address
+    - phone
+    - email
+    - emergency_contact_name
+    - emergency_contact_number
+- role: doctor
+  permission:
+    check:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    set:
+      clinic_id: X-Hasura-Clinic-Id
+      created_by: X-Hasura-User-Id
+    columns:
+    - name
+    - last_name
+    - birth_date
+    - address
+    - phone
+    - email
+    - emergency_contact_name
+    - emergency_contact_number
+- role: receptionist
+  permission:
+    check:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    set:
+      clinic_id: X-Hasura-Clinic-Id
+      created_by: X-Hasura-User-Id
+    columns:
+    - name
+    - last_name
+    - birth_date
+    - address
+    - phone
+    - email
+    - emergency_contact_name
+    - emergency_contact_number
+update_permissions:
+- role: owner
+  permission:
+    columns:
+    - name
+    - last_name
+    - birth_date
+    - address
+    - phone
+    - email
+    - emergency_contact_name
+    - emergency_contact_number
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    check:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+- role: doctor
+  permission:
+    columns:
+    - name
+    - last_name
+    - birth_date
+    - address
+    - phone
+    - email
+    - emergency_contact_name
+    - emergency_contact_number
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    check:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+- role: receptionist
+  permission:
+    columns:
+    - name
+    - last_name
+    - birth_date
+    - address
+    - phone
+    - email
+    - emergency_contact_name
+    - emergency_contact_number
+    - is_active
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    check:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id

@@ -1,0 +1,113 @@
+# 🦷 SaaS Dental — Agenda para consultorios
+
+Agenda multi-clínica para consultorios dentales: login, alta del consultorio, doctores, pacientes y agenda semanal con arrastrar y soltar.
+
+**Stack:** Next.js 15 (App Router, TypeScript, Tailwind) · Supabase (Postgres + Auth) · Hasura (GraphQL + permisos por rol) · Apollo Client · FullCalendar
+
+---
+
+## Arquitectura
+
+```
+ Navegador (Next.js + Apollo)
+   │  1. Login con Supabase Auth  ──────────►  Supabase Auth
+   │                                             │ hook: mete clínica y rol en el token
+   │  2. Queries GraphQL + token  ──────────►  Hasura
+   │                                             │ valida el token, aplica permisos
+   │                                             ▼
+   │                                          Postgres (Supabase)
+   │
+   └─ 3. /api/onboarding (servidor, admin secret) → crea clínica + owner
+```
+
+- **Supabase Auth** maneja usuarios y contraseñas.
+- **Un hook de Postgres** (`custom_access_token_hook`) agrega al token los claims que Hasura necesita: `x-hasura-user-id`, `x-hasura-clinic-id` y el rol.
+- **Hasura** expone GraphQL y filtra todo por `clinic_id = X-Hasura-Clinic-Id`: una clínica nunca ve datos de otra, aunque el frontend tuviera un bug.
+- **Postgres** también protege: no hay citas empalmadas del mismo doctor (exclusion constraint) ni citas que terminen antes de empezar (check).
+
+### Roles
+
+| Rol | Agenda y pacientes | Doctores | Datos de la clínica |
+|---|---|---|---|
+| `owner` | ver, crear, editar | ver, crear, editar | ver, editar |
+| `doctor` | ver, crear, editar | ver | ver |
+| `receptionist` | ver, crear, editar | ver | ver |
+
+Nadie borra: pacientes y doctores se **desactivan** (`is_active`), y las citas se **cancelan** (`status`). El expediente se conserva.
+
+---
+
+## Estructura
+
+```
+supabase/migrations/   SQL: tablas (001) y roles/seguridad/hook (002)
+hasura/metadata/       Tablas, relaciones y permisos de Hasura (versionado en git)
+docker-compose.yml     Hasura local apuntando a tu Supabase
+web/                   App Next.js
+  src/app/login            Login y registro
+  src/app/onboarding       Crear el consultorio (primera vez)
+  src/app/api/onboarding   Endpoint servidor que crea clínica + owner
+  src/app/(app)/agenda     Calendario semanal
+  src/app/(app)/pacientes  Lista, búsqueda, alta y edición
+  src/app/(app)/doctores   Lista, alta y edición (solo owner)
+  src/lib/graphql.ts       Todas las queries y mutations
+```
+
+---
+
+## Cómo levantarlo (local)
+
+Necesitas: Node 20+, Docker Desktop y tu proyecto de Supabase.
+
+### 1. Base de datos (Supabase)
+1. Si no lo has hecho, corre `supabase/migrations/001_schema_inicial.sql` en **SQL Editor**.
+2. Corre `supabase/migrations/002_roles_y_seguridad.sql`.
+3. Activa el hook: **Authentication → Hooks → Customize Access Token (JWT) Claims** → Postgres → schema `public` → `custom_access_token_hook` → **Enable**.
+4. Para desarrollo, en **Authentication → Sign In / Providers → Email**, puedes desactivar **Confirm email** para no tener que confirmar cada cuenta de prueba.
+
+### 2. Hasura (Docker)
+```bash
+cp .env.example .env     # llena SUPABASE_DB_URL, HASURA_ADMIN_SECRET y HASURA_JWT_SECRET
+docker compose up
+```
+Abre http://localhost:8080/console (te pide el admin secret). Deberías ver las 5 tablas con sus permisos.
+
+> **¿Qué va en `HASURA_JWT_SECRET`?** Revisa en Supabase **Project Settings → JWT Keys**. Si tu proyecto usa las llaves nuevas (asimétricas), usa la opción `jwk_url`; si usa el *Legacy JWT secret*, usa la opción `HS256`. Las dos están en `.env.example`.
+
+### 3. App web
+```bash
+cd web
+cp .env.local.example .env.local   # llena las variables
+npm install
+npm run dev
+```
+Abre http://localhost:3000 → **Regístrate** → crea tu consultorio → ¡a agendar!
+
+¿Quieres usar la clínica de prueba "Dental Sonrisa" de la migración 001? Al final de `002_roles_y_seguridad.sql` está el `insert` para unirte a ella.
+
+### 4. Verifica que todo compile
+```bash
+cd web
+npm run typecheck
+npm run build
+```
+
+---
+
+## Para practicar (aprendizaje)
+
+- **Rompe la regla de empalme:** agenda dos citas del mismo doctor a la misma hora. Postgres la rechaza y la app muestra el mensaje.
+- **Prueba los permisos:** en la consola de Hasura, en GraphiQL, agrega los headers `x-hasura-role: receptionist` y `x-hasura-clinic-id: <id>` e intenta insertar un doctor.
+- **Lee el token:** pega tu access token en jwt.io y busca `https://hasura.io/jwt/claims`.
+
+## Siguientes versiones (backlog)
+
+- Recordatorios por WhatsApp (Cloud API + cron)
+- Invitar usuarios (recepcionista, doctores) a la clínica
+- Horarios laborales y días bloqueados por doctor
+- Pagos, abonos y presupuestos
+- Expediente: notas clínicas, antecedentes y odontograma
+- Sillones / gabinetes
+- Usar la zona horaria de la clínica en la agenda (hoy usa la del navegador)
+- GraphQL Codegen para generar los tipos de TypeScript
+- Deploy: Vercel (web) + Hasura Cloud

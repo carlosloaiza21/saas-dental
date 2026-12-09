@@ -1,0 +1,20 @@
+table:
+  name: clinic_members
+  schema: public
+object_relationships:
+- name: clinic
+  using:
+    foreign_key_constraint_on: clinic_id
+select_permissions:
+- role: owner
+  permission:
+    columns:
+    - id
+    - created_at
+    - clinic_id
+    - user_id
+    - role
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true

@@ -1,0 +1,20 @@
+# Hasura local, conectado a tu base de datos de Supabase.
+# Uso:  cp .env.example .env   (llena los valores)  →  docker compose up
+# Consola de Hasura: http://localhost:8080/console
+services:
+  hasura:
+    # La imagen "cli-migrations-v3" aplica sola la metadata de ./hasura/metadata al arrancar
+    image: hasura/graphql-engine:v2.44.0.cli-migrations-v3
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./hasura/metadata:/hasura-metadata
+    environment:
+      HASURA_GRAPHQL_DATABASE_URL: ${SUPABASE_DB_URL}
+      HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_ADMIN_SECRET}
+      HASURA_GRAPHQL_JWT_SECRET: ${HASURA_JWT_SECRET}
+      HASURA_GRAPHQL_ENABLE_CONSOLE: "true"
+      HASURA_GRAPHQL_DEV_MODE: "true"
+      HASURA_GRAPHQL_CORS_DOMAIN: "http://localhost:3000"
+      HASURA_GRAPHQL_ENABLED_LOG_TYPES: startup, http-log, webhook-log, websocket-log, query-log
+    restart: unless-stopped

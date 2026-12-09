@@ -1,0 +1,76 @@
+table:
+  name: clinics
+  schema: public
+array_relationships:
+- name: clinic_members
+  using:
+    foreign_key_constraint_on:
+      column: clinic_id
+      table:
+        name: clinic_members
+        schema: public
+- name: doctors
+  using:
+    foreign_key_constraint_on:
+      column: clinic_id
+      table:
+        name: doctors
+        schema: public
+select_permissions:
+- role: owner
+  permission:
+    columns:
+    - id
+    - name
+    - address
+    - phone
+    - email
+    - timezone
+    - is_active
+    filter:
+      id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+- role: doctor
+  permission:
+    columns:
+    - id
+    - name
+    - address
+    - phone
+    - email
+    - timezone
+    - is_active
+    filter:
+      id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+- role: receptionist
+  permission:
+    columns:
+    - id
+    - name
+    - address
+    - phone
+    - email
+    - timezone
+    - is_active
+    filter:
+      id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+update_permissions:
+- role: owner
+  permission:
+    columns:
+    - name
+    - address
+    - phone
+    - email
+    - timezone
+    filter:
+      id:
+        _eq: X-Hasura-Clinic-Id
+    check:
+      id:
+        _eq: X-Hasura-Clinic-Id

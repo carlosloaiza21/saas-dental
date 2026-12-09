@@ -1,0 +1,208 @@
+table:
+  name: appointments
+  schema: public
+object_relationships:
+- name: clinic
+  using:
+    foreign_key_constraint_on: clinic_id
+- name: patient
+  using:
+    foreign_key_constraint_on: patient_id
+- name: doctor
+  using:
+    foreign_key_constraint_on: doctor_id
+select_permissions:
+- role: owner
+  permission:
+    columns:
+    - id
+    - created_at
+    - updated_at
+    - created_by
+    - clinic_id
+    - patient_id
+    - doctor_id
+    - starts_at
+    - ends_at
+    - status
+    - reason
+    - notes
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+- role: doctor
+  permission:
+    columns:
+    - id
+    - created_at
+    - updated_at
+    - created_by
+    - clinic_id
+    - patient_id
+    - doctor_id
+    - starts_at
+    - ends_at
+    - status
+    - reason
+    - notes
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+- role: receptionist
+  permission:
+    columns:
+    - id
+    - created_at
+    - updated_at
+    - created_by
+    - clinic_id
+    - patient_id
+    - doctor_id
+    - starts_at
+    - ends_at
+    - status
+    - reason
+    - notes
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    allow_aggregations: true
+insert_permissions:
+- role: owner
+  permission:
+    check:
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      - patient:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+      - doctor:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+    set:
+      clinic_id: X-Hasura-Clinic-Id
+      created_by: X-Hasura-User-Id
+    columns:
+    - patient_id
+    - doctor_id
+    - starts_at
+    - ends_at
+    - status
+    - reason
+    - notes
+- role: doctor
+  permission:
+    check:
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      - patient:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+      - doctor:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+    set:
+      clinic_id: X-Hasura-Clinic-Id
+      created_by: X-Hasura-User-Id
+    columns:
+    - patient_id
+    - doctor_id
+    - starts_at
+    - ends_at
+    - status
+    - reason
+    - notes
+- role: receptionist
+  permission:
+    check:
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      - patient:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+      - doctor:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+    set:
+      clinic_id: X-Hasura-Clinic-Id
+      created_by: X-Hasura-User-Id
+    columns:
+    - patient_id
+    - doctor_id
+    - starts_at
+    - ends_at
+    - status
+    - reason
+    - notes
+update_permissions:
+- role: owner
+  permission:
+    columns:
+    - doctor_id
+    - starts_at
+    - ends_at
+    - status
+    - reason
+    - notes
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    check:
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      - patient:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+      - doctor:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+- role: doctor
+  permission:
+    columns:
+    - doctor_id
+    - starts_at
+    - ends_at
+    - status
+    - reason
+    - notes
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    check:
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      - patient:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+      - doctor:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+- role: receptionist
+  permission:
+    columns:
+    - doctor_id
+    - starts_at
+    - ends_at
+    - status
+    - reason
+    - notes
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+    check:
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      - patient:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id
+      - doctor:
+          clinic_id:
+            _eq: X-Hasura-Clinic-Id

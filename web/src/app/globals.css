@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+/* Ajustes de FullCalendar para que combine con el resto */
+.fc {
+  --fc-border-color: #e2e8f0;
+  --fc-today-bg-color: #f0fdfa;
+  --fc-button-bg-color: #ffffff;
+  --fc-button-text-color: #334155;
+  --fc-button-border-color: #cbd5e1;
+  --fc-button-hover-bg-color: #f1f5f9;
+  --fc-button-hover-border-color: #cbd5e1;
+  --fc-button-active-bg-color: #0d9488;
+  --fc-button-active-border-color: #0d9488;
+  font-size: 0.85rem;
+}
+.fc .fc-button-primary:not(:disabled).fc-button-active {
+  color: #ffffff;
+}
+.fc .fc-toolbar-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.fc-event.cita-cancelada,
+.fc-event.cita-no-asistio {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.fc-event.cita-atendida {
+  opacity: 0.75;
+}
