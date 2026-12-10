@@ -10,6 +10,29 @@ export const MY_CLINIC = gql`
   }
 `;
 
+export const CLINIC_SETTINGS = gql`
+  query ClinicSettings {
+    clinics {
+      id
+      name
+      phone
+      address
+      email
+      timezone
+    }
+  }
+`;
+
+// Solo el owner tiene permiso de update en clinics (lo hace cumplir Hasura)
+export const UPDATE_CLINIC = gql`
+  mutation UpdateClinic($id: uuid!, $set: clinics_set_input!) {
+    update_clinics_by_pk(pk_columns: { id: $id }, _set: $set) {
+      id
+      name
+    }
+  }
+`;
+
 // ---------- Doctores ----------
 const DOCTOR_FIELDS = gql`
   fragment DoctorFields on doctors {

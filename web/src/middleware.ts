@@ -35,8 +35,10 @@ export async function middleware(request: NextRequest) {
   const isApi = path.startsWith("/api");
   // La página de invitación se puede ver sin sesión (dice a qué clínica te invitaron)
   const isInvite = path.startsWith("/invitacion");
+  // El enlace de "olvidé mi contraseña" llega sin sesión: la crea la propia página con el ?code=
+  const isReset = path.startsWith("/restablecer");
 
-  if (!user && !isLogin && !isApi && !isInvite) {
+  if (!user && !isLogin && !isApi && !isInvite && !isReset) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

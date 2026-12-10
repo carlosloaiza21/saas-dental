@@ -57,13 +57,15 @@ supabase/migrations/   SQL: tablas (001), roles/seguridad/hook (002), invitacion
 hasura/metadata/       Tablas, relaciones y permisos de Hasura (versionado en git)
 docker-compose.yml     Hasura local apuntando a tu Supabase
 web/                   App Next.js
-  src/app/login            Login y registro
+  src/app/login            Login, registro y "olvidé mi contraseña"
+  src/app/restablecer      Poner contraseña nueva (llega desde el correo)
   src/app/onboarding       Crear el consultorio (primera vez)
   src/app/api/onboarding   Endpoint servidor que crea clínica + owner
   src/app/(app)/agenda     Calendario semanal
   src/app/(app)/pacientes  Lista, búsqueda, alta y edición
   src/app/(app)/doctores   Lista, alta y edición (solo owner)
   src/app/(app)/equipo     Miembros e invitaciones (solo owner)
+  src/app/(app)/ajustes    Datos del consultorio y zona horaria (edita solo owner)
   src/app/invitacion       Página pública para aceptar una invitación
   src/app/api/invitations  Ver y aceptar invitaciones (servidor)
   src/lib/graphql.ts       Todas las queries y mutations
@@ -79,7 +81,8 @@ Necesitas: Node 20+, Docker Desktop y tu proyecto de Supabase.
 1. Si no lo has hecho, corre `supabase/migrations/001_schema_inicial.sql` en **SQL Editor**.
 2. Corre `supabase/migrations/002_roles_y_seguridad.sql` y luego `003_invitaciones.sql` y `004_notas_clinicas.sql`.
 3. Activa el hook: **Authentication → Hooks → Customize Access Token (JWT) Claims** → Postgres → schema `public` → `custom_access_token_hook` → **Enable**.
-4. Para desarrollo, en **Authentication → Sign In / Providers → Email**, puedes desactivar **Confirm email** para no tener que confirmar cada cuenta de prueba.
+4. Para "olvidé mi contraseña": en **Authentication → URL Configuration → Redirect URLs** agrega `http://localhost:3000/restablecer` (y la URL de producción cuando hagas deploy).
+5. Para desarrollo, en **Authentication → Sign In / Providers → Email**, puedes desactivar **Confirm email** para no tener que confirmar cada cuenta de prueba.
 
 ### 2. Hasura (Docker)
 ```bash
