@@ -6,13 +6,17 @@ import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
+// Permite que FullCalendar use zonas con nombre ("America/Merida") y no solo la del navegador
+import luxonPlugin from "@fullcalendar/luxon3";
 import esLocale from "@fullcalendar/core/locales/es";
 import type { DatesSetArg, EventClickArg, EventDropArg, EventInput } from "@fullcalendar/core";
 import type { DateClickArg, EventResizeDoneArg } from "@fullcalendar/interaction";
-import { AGENDA, DOCTORS, UPDATE_APPOINTMENT } from "@/lib/graphql";
+import { AGENDA, DOCTORS, MY_CLINIC, UPDATE_APPOINTMENT } from "@/lib/graphql";
+import { atHour, browserTimeZone, nextHalfHour, zoneShortName } from "@/lib/time";
 import { STATUS_LABELS, doctorColor, friendlyError, fullName } from "@/lib/format";
 import type { Appointment, Doctor } from "@/lib/types";
 import { AppointmentModal, type AppointmentDraft } from "@/components/AppointmentModal";
+import { useAuth } from "@/components/AuthProvider";
 import { Button, ErrorBox, PageHeader, Select } from "@/components/ui";
 
 const STATUS_CLASS: Record<string, string> = {
@@ -22,6 +26,8 @@ const STATUS_CLASS: Record<string, string> = {
 };
 
 export default function AgendaPage() {
+  const { claims } = useAuth();
+  const role = claims?.role;
   // Rango visible del calendario: solo pedimos a Hasura las citas de ese rango
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [doctorFilter, setDoctorFilter] = useState("all");
@@ -29,13 +35,23 @@ export default function AgendaPage() {
   const [error, setError] = useState<string | null>(null);
 
   const { data: doctorsData } = useQuery<{ doctors: Doctor[] }>(DOCTORS);
+  // Zona horaria de la clínica (Ajustes). Mientras carga, la del navegador.
+  const { data: clinicData } = useQuery<{ clinics: { timezone: string }[] }>(MY_CLINIC);
+  const timeZone = clinicData?.clinics[0]?.timezone ?? browserTimeZone();
+  const differentZone = !!clinicData && timeZone !== browserTimeZone();
   const { data, loading } = useQuery<{ appointments: Appointment[] }>(AGENDA, {
-    variables: range ?? undefined,
+    variables: range ? { ...range, withClinical: role !== "receptionist" } : undefined,
     skip: !range,
   });
   const [updateAppointment] = useMutation(UPDATE_APPOINTMENT, { refetchQueries: ["Agenda"] });
 
   const doctors = useMemo(() => doctorsData?.doctors ?? [], [doctorsData]);
+  // El perfil de doctor ligado a este usuario (se liga al aceptar la invitación)
+  const myDoctorId = doctors.find((d) => d.user_id === claims?.userId)?.id;
+  // Un doctor solo puede crear/mover sus propias citas (Hasura lo hace cumplir; aquí solo es la UI)
+  const canEditDoctor = (doctorId: string) => role !== "doctor" || doctorId === myDoctorId;
+  const canCreate = role !== "doctor" || !!myDoctorId;
+
   const colorByDoctor = useMemo(
     () => Object.fromEntries(doctors.map((d, i) => [d.id, doctorColor(i)])),
     [doctors],
@@ -54,11 +70,11 @@ export default function AgendaPage() {
           backgroundColor: colorByDoctor[a.doctor_id] ?? "#64748b",
           borderColor: colorByDoctor[a.doctor_id] ?? "#64748b",
           classNames: STATUS_CLASS[a.status] ? [STATUS_CLASS[a.status]] : [],
-          // Arrastrar solo citas "vivas"
-          editable: !["cancelled", "no_show", "completed"].includes(a.status),
+          // Arrastrar solo citas "vivas" y que este usuario puede editar
+          editable: !["cancelled", "no_show", "completed"].includes(a.status) && canEditDoctor(a.doctor_id),
           extendedProps: { appointment: a },
         })),
-    [data, doctorFilter, colorByDoctor],
+    [data, doctorFilter, colorByDoctor, role, myDoctorId],
   );
 
   // Arrastrar o estirar una cita = cambiar horario
@@ -68,7 +84,11 @@ export default function AgendaPage() {
       await updateAppointment({
         variables: {
           id: info.event.id,
-          set: { starts_at: info.event.start!.toISOString(), ends_at: info.event.end!.toISOString() },
+          // startStr trae el offset de la zona de la clínica → instante exacto
+          set: {
+            starts_at: new Date(info.event.startStr).toISOString(),
+            ends_at: new Date(info.event.endStr).toISOString(),
+          },
         },
       });
     } catch (err) {
@@ -78,7 +98,8 @@ export default function AgendaPage() {
   }
 
   const activeDoctors = doctors.filter((d) => d.is_active);
-  const defaultDoctor = doctorFilter !== "all" ? doctorFilter : undefined;
+  // El doctor siempre agenda para sí mismo
+  const defaultDoctor = role === "doctor" ? myDoctorId : doctorFilter !== "all" ? doctorFilter : undefined;
 
   return (
     <div>
@@ -92,9 +113,9 @@ export default function AgendaPage() {
           ))}
         </Select>
         <Button
+          disabled={!canCreate}
           onClick={() => {
-            const start = new Date();
-            start.setMinutes(start.getMinutes() < 30 ? 30 : 60, 0, 0);
+            const start = nextHalfHour(timeZone);
             setDraft({ mode: "new", start, end: new Date(start.getTime() + 30 * 60000), doctorId: defaultDoctor });
           }}
         >
@@ -110,6 +131,12 @@ export default function AgendaPage() {
           Aún no hay doctores. Ve a <b>Doctores</b> y agrega al menos uno para poder agendar.
         </div>
       )}
+      {role === "doctor" && !myDoctorId && doctorsData && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Tu usuario no está ligado a un perfil de doctor, así que solo puedes ver la agenda. Pide al dueño del
+          consultorio que te invite de nuevo eligiendo tu perfil.
+        </div>
+      )}
       <ErrorBox message={error} />
 
       {/* Leyenda de colores por doctor y de estados */}
@@ -120,12 +147,18 @@ export default function AgendaPage() {
             {fullName(d)}
           </span>
         ))}
+        {differentZone && (
+          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">
+            Horario de {zoneShortName(timeZone)} (tu equipo está en otra zona)
+          </span>
+        )}
         <span className="ml-auto">{loading ? "Actualizando…" : `Tachadas: ${STATUS_LABELS.cancelled} / ${STATUS_LABELS.no_show}`}</span>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-3">
         <FullCalendar
-          plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
+          plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin, luxonPlugin]}
+          timeZone={timeZone}
           locale={esLocale}
           initialView="timeGridWeek"
           headerToolbar={{ left: "prev,next today", center: "title", right: "timeGridDay,timeGridWeek,dayGridMonth" }}
@@ -137,24 +170,23 @@ export default function AgendaPage() {
           nowIndicator
           height="auto"
           expandRows
-          selectable
+          selectable={canCreate}
           selectMirror
           editable
           eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
           events={events}
           datesSet={(arg: DatesSetArg) => {
-            const next = { from: arg.start.toISOString(), to: arg.end.toISOString() };
+            const next = { from: new Date(arg.startStr).toISOString(), to: new Date(arg.endStr).toISOString() };
             setRange((prev) => (prev?.from === next.from && prev?.to === next.to ? prev : next));
           }}
           select={(arg) => {
-            setDraft({ mode: "new", start: arg.start, end: arg.end, doctorId: defaultDoctor });
+            setDraft({ mode: "new", start: new Date(arg.startStr), end: new Date(arg.endStr), doctorId: defaultDoctor });
             arg.view.calendar.unselect();
           }}
           dateClick={(arg: DateClickArg) => {
             // En vista de mes: clic en un día = cita a las 9:00
-            if (arg.view.type !== "dayGridMonth") return;
-            const start = new Date(arg.date);
-            start.setHours(9, 0, 0, 0);
+            if (arg.view.type !== "dayGridMonth" || !canCreate) return;
+            const start = atHour(arg.dateStr, 9, timeZone);
             setDraft({ mode: "new", start, end: new Date(start.getTime() + 30 * 60000), doctorId: defaultDoctor });
           }}
           eventClick={(arg: EventClickArg) => {
@@ -165,7 +197,14 @@ export default function AgendaPage() {
         />
       </div>
 
-      <AppointmentModal draft={draft} doctors={doctors} onClose={() => setDraft(null)} />
+      <AppointmentModal
+        draft={draft}
+        doctors={doctors}
+        role={role}
+        myDoctorId={myDoctorId}
+        timeZone={timeZone}
+        onClose={() => setDraft(null)}
+      />
     </div>
   );
 }

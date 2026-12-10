@@ -52,16 +52,6 @@ export function doctorColor(index: number) {
   return DOCTOR_COLORS[index % DOCTOR_COLORS.length];
 }
 
-// Fechas: inputs de <input type="date"> y <input type="time"> en hora local
-export function toDateInput(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-export function toTimeInput(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 // Traduce los errores de Postgres/Hasura a algo que entienda la recepcionista.
 export function friendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);

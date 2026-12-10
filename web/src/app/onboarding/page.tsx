@@ -62,6 +62,10 @@ export default function OnboardingPage() {
         <div>
           <h1 className="text-lg font-semibold">Configura tu consultorio</h1>
           <p className="text-sm text-slate-500">Solo una vez. Después podrás agregar más doctores.</p>
+          <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+            ¿Trabajas en un consultorio que ya usa la agenda? No crees otro: pide al dueño que te invite y abre el
+            enlace que te mande.
+          </p>
         </div>
 
         <Field label="Nombre del consultorio *">
