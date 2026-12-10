@@ -43,7 +43,28 @@ export type Appointment = {
   status: AppointmentStatus;
   reason: string | null;
   notes: string | null;
+  // Solo llega para owner y doctor (recepción no tiene permiso sobre la columna)
+  clinical_notes?: string | null;
   doctor_id: string;
   patient_id: string;
   patient: PatientSummary;
+};
+
+export type MemberRole = "owner" | "doctor" | "receptionist";
+
+export type ClinicMember = {
+  id: string;
+  user_id: string;
+  email: string | null;
+  role: MemberRole;
+  created_at: string;
+};
+
+export type Invitation = {
+  id: string;
+  email: string;
+  role: Exclude<MemberRole, "owner">;
+  token: string;
+  expires_at: string;
+  doctor: Pick<Doctor, "id" | "first_name" | "last_name"> | null;
 };

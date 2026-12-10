@@ -13,6 +13,7 @@ import { AGENDA, DOCTORS, UPDATE_APPOINTMENT } from "@/lib/graphql";
 import { STATUS_LABELS, doctorColor, friendlyError, fullName } from "@/lib/format";
 import type { Appointment, Doctor } from "@/lib/types";
 import { AppointmentModal, type AppointmentDraft } from "@/components/AppointmentModal";
+import { useAuth } from "@/components/AuthProvider";
 import { Button, ErrorBox, PageHeader, Select } from "@/components/ui";
 
 const STATUS_CLASS: Record<string, string> = {
@@ -22,6 +23,8 @@ const STATUS_CLASS: Record<string, string> = {
 };
 
 export default function AgendaPage() {
+  const { claims } = useAuth();
+  const role = claims?.role;
   // Rango visible del calendario: solo pedimos a Hasura las citas de ese rango
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [doctorFilter, setDoctorFilter] = useState("all");
@@ -30,12 +33,18 @@ export default function AgendaPage() {
 
   const { data: doctorsData } = useQuery<{ doctors: Doctor[] }>(DOCTORS);
   const { data, loading } = useQuery<{ appointments: Appointment[] }>(AGENDA, {
-    variables: range ?? undefined,
+    variables: range ? { ...range, withClinical: role !== "receptionist" } : undefined,
     skip: !range,
   });
   const [updateAppointment] = useMutation(UPDATE_APPOINTMENT, { refetchQueries: ["Agenda"] });
 
   const doctors = useMemo(() => doctorsData?.doctors ?? [], [doctorsData]);
+  // El perfil de doctor ligado a este usuario (se liga al aceptar la invitación)
+  const myDoctorId = doctors.find((d) => d.user_id === claims?.userId)?.id;
+  // Un doctor solo puede crear/mover sus propias citas (Hasura lo hace cumplir; aquí solo es la UI)
+  const canEditDoctor = (doctorId: string) => role !== "doctor" || doctorId === myDoctorId;
+  const canCreate = role !== "doctor" || !!myDoctorId;
+
   const colorByDoctor = useMemo(
     () => Object.fromEntries(doctors.map((d, i) => [d.id, doctorColor(i)])),
     [doctors],
@@ -54,11 +63,11 @@ export default function AgendaPage() {
           backgroundColor: colorByDoctor[a.doctor_id] ?? "#64748b",
           borderColor: colorByDoctor[a.doctor_id] ?? "#64748b",
           classNames: STATUS_CLASS[a.status] ? [STATUS_CLASS[a.status]] : [],
-          // Arrastrar solo citas "vivas"
-          editable: !["cancelled", "no_show", "completed"].includes(a.status),
+          // Arrastrar solo citas "vivas" y que este usuario puede editar
+          editable: !["cancelled", "no_show", "completed"].includes(a.status) && canEditDoctor(a.doctor_id),
           extendedProps: { appointment: a },
         })),
-    [data, doctorFilter, colorByDoctor],
+    [data, doctorFilter, colorByDoctor, role, myDoctorId],
   );
 
   // Arrastrar o estirar una cita = cambiar horario
@@ -78,7 +87,8 @@ export default function AgendaPage() {
   }
 
   const activeDoctors = doctors.filter((d) => d.is_active);
-  const defaultDoctor = doctorFilter !== "all" ? doctorFilter : undefined;
+  // El doctor siempre agenda para sí mismo
+  const defaultDoctor = role === "doctor" ? myDoctorId : doctorFilter !== "all" ? doctorFilter : undefined;
 
   return (
     <div>
@@ -92,6 +102,7 @@ export default function AgendaPage() {
           ))}
         </Select>
         <Button
+          disabled={!canCreate}
           onClick={() => {
             const start = new Date();
             start.setMinutes(start.getMinutes() < 30 ? 30 : 60, 0, 0);
@@ -108,6 +119,12 @@ export default function AgendaPage() {
       {doctorsData && doctors.length === 0 && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           Aún no hay doctores. Ve a <b>Doctores</b> y agrega al menos uno para poder agendar.
+        </div>
+      )}
+      {role === "doctor" && !myDoctorId && doctorsData && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Tu usuario no está ligado a un perfil de doctor, así que solo puedes ver la agenda. Pide al dueño del
+          consultorio que te invite de nuevo eligiendo tu perfil.
         </div>
       )}
       <ErrorBox message={error} />
@@ -137,7 +154,7 @@ export default function AgendaPage() {
           nowIndicator
           height="auto"
           expandRows
-          selectable
+          selectable={canCreate}
           selectMirror
           editable
           eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
@@ -152,7 +169,7 @@ export default function AgendaPage() {
           }}
           dateClick={(arg: DateClickArg) => {
             // En vista de mes: clic en un día = cita a las 9:00
-            if (arg.view.type !== "dayGridMonth") return;
+            if (arg.view.type !== "dayGridMonth" || !canCreate) return;
             const start = new Date(arg.date);
             start.setHours(9, 0, 0, 0);
             setDraft({ mode: "new", start, end: new Date(start.getTime() + 30 * 60000), doctorId: defaultDoctor });
@@ -165,7 +182,13 @@ export default function AgendaPage() {
         />
       </div>
 
-      <AppointmentModal draft={draft} doctors={doctors} onClose={() => setDraft(null)} />
+      <AppointmentModal
+        draft={draft}
+        doctors={doctors}
+        role={role}
+        myDoctorId={myDoctorId}
+        onClose={() => setDraft(null)}
+      />
     </div>
   );
 }

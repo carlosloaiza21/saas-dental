@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { Button, ErrorBox, Field, Input } from "@/components/ui";
 
@@ -12,6 +12,17 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A dónde volver después de entrar (p. ej. la página de una invitación)
+  const [next, setNext] = useState<string | null>(null);
+
+  // ?mode=signup&email=...&next=/invitacion/... (vienen del enlace de invitación)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("mode") === "signup") setMode("signup");
+    if (q.get("email")) setEmail(q.get("email")!);
+    const n = q.get("next");
+    if (n && n.startsWith("/") && !n.startsWith("//")) setNext(n);
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,7 +35,7 @@ export default function LoginPage() {
       if (error) {
         setError(error.message === "Invalid login credentials" ? "Correo o contraseña incorrectos." : error.message);
       } else {
-        window.location.href = "/agenda";
+        window.location.href = next ?? "/agenda";
       }
     } else {
       const { data, error } = await supabase.auth.signUp({ email, password });
@@ -35,7 +46,7 @@ export default function LoginPage() {
         setInfo("Te mandamos un correo para confirmar tu cuenta. Después inicia sesión.");
         setMode("login");
       } else {
-        window.location.href = "/onboarding";
+        window.location.href = next ?? "/onboarding";
       }
     }
     setBusy(false);

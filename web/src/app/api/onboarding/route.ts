@@ -68,7 +68,7 @@ export async function POST(request: Request) {
           address: body.address?.trim() || null,
           email: user.email,
           created_by: user.id,
-          clinic_members: { data: [{ user_id: user.id, role: "owner" }] },
+          clinic_members: { data: [{ user_id: user.id, role: "owner", email: user.email?.toLowerCase() }] },
           ...(doctors ? { doctors } : {}),
         },
       },

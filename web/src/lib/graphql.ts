@@ -114,7 +114,9 @@ export const UPDATE_PATIENT = gql`
 // ---------- Citas ----------
 // Trae las citas del rango visible en el calendario, con su paciente (relación).
 export const AGENDA = gql`
-  query Agenda($from: timestamptz!, $to: timestamptz!) {
+  # $withClinical = false para recepción: en Hasura ese rol no tiene la columna
+  # clinical_notes, y pedirla haría fallar toda la query.
+  query Agenda($from: timestamptz!, $to: timestamptz!, $withClinical: Boolean!) {
     appointments(
       where: { starts_at: { _gte: $from, _lt: $to } }
       order_by: { starts_at: asc }
@@ -125,6 +127,7 @@ export const AGENDA = gql`
       status
       reason
       notes
+      clinical_notes @include(if: $withClinical)
       doctor_id
       patient_id
       patient {
@@ -148,6 +151,64 @@ export const CREATE_APPOINTMENT = gql`
 export const UPDATE_APPOINTMENT = gql`
   mutation UpdateAppointment($id: uuid!, $set: appointments_set_input!) {
     update_appointments_by_pk(pk_columns: { id: $id }, _set: $set) {
+      id
+    }
+  }
+`;
+
+// ---------- Equipo e invitaciones (solo owner) ----------
+export const TEAM = gql`
+  query Team {
+    clinic_members(order_by: { created_at: asc }) {
+      id
+      user_id
+      email
+      role
+      created_at
+    }
+    clinic_invitations(
+      where: { accepted_at: { _is_null: true }, revoked_at: { _is_null: true } }
+      order_by: { created_at: desc }
+    ) {
+      id
+      email
+      role
+      token
+      expires_at
+      doctor {
+        id
+        first_name
+        last_name
+      }
+    }
+    doctors(where: { user_id: { _is_null: true }, is_active: { _eq: true } }, order_by: { first_name: asc }) {
+      id
+      first_name
+      last_name
+    }
+  }
+`;
+
+export const CREATE_INVITATION = gql`
+  mutation CreateInvitation($object: clinic_invitations_insert_input!) {
+    insert_clinic_invitations_one(object: $object) {
+      id
+      token
+    }
+  }
+`;
+
+export const REVOKE_INVITATION = gql`
+  mutation RevokeInvitation($id: uuid!) {
+    update_clinic_invitations_by_pk(pk_columns: { id: $id }, _set: { revoked_at: "now()" }) {
+      id
+    }
+  }
+`;
+
+export const REMOVE_MEMBER = gql`
+  mutation RemoveMember($id: uuid!) {
+    delete_clinic_members_by_pk(id: $id) {
       id
     }
   }
