@@ -7,12 +7,11 @@ import {
   STATUS_LABELS,
   friendlyError,
   fullName,
-  toDateInput,
-  toTimeInput,
   whatsappLink,
 } from "@/lib/format";
 import type { Appointment, AppointmentStatus, Doctor, PatientSummary } from "@/lib/types";
 import type { Role } from "@/lib/claims";
+import { fromZoneInputs, toZoneInputs } from "@/lib/time";
 import { PatientPicker } from "./PatientPicker";
 import { Button, ErrorBox, Field, Input, Modal, Select, Textarea } from "./ui";
 
@@ -27,12 +26,15 @@ export function AppointmentModal({
   doctors,
   role,
   myDoctorId,
+  timeZone,
   onClose,
 }: {
   draft: AppointmentDraft | null;
   doctors: Doctor[];
   role: Role | undefined;
   myDoctorId: string | undefined;
+  // Fecha y hora del formulario se leen y escriben en la zona de la clínica
+  timeZone: string;
   onClose: () => void;
 }) {
   const [patient, setPatient] = useState<PatientSummary | null>(null);
@@ -59,8 +61,9 @@ export function AppointmentModal({
     if (draft.mode === "new") {
       setPatient(null);
       setDoctorId(draft.doctorId ?? (role === "doctor" ? myDoctorId : activeDoctors[0]?.id) ?? "");
-      setDate(toDateInput(draft.start));
-      setTime(toTimeInput(draft.start));
+      const local = toZoneInputs(draft.start, timeZone);
+      setDate(local.date);
+      setTime(local.time);
       const mins = Math.round((draft.end.getTime() - draft.start.getTime()) / 60000);
       setDuration(DURATIONS.includes(mins) ? mins : 30);
       setStatus("scheduled");
@@ -73,15 +76,16 @@ export function AppointmentModal({
       const end = new Date(a.ends_at);
       setPatient(a.patient);
       setDoctorId(a.doctor_id);
-      setDate(toDateInput(start));
-      setTime(toTimeInput(start));
+      const local = toZoneInputs(start, timeZone);
+      setDate(local.date);
+      setTime(local.time);
       setDuration(Math.round((end.getTime() - start.getTime()) / 60000));
       setStatus(a.status);
       setReason(a.reason ?? "");
       setNotes(a.notes ?? "");
       setClinicalNotes(a.clinical_notes ?? "");
     }
-  }, [draft, doctors, role, myDoctorId]);
+  }, [draft, doctors, role, myDoctorId, timeZone]);
 
   if (!draft) return null;
   const isEdit = draft.mode === "edit";
@@ -96,8 +100,8 @@ export function AppointmentModal({
     if (!patient) return setError("Elige un paciente.");
     if (!doctorId) return setError("Elige un doctor.");
 
-    // date + time en hora local → instante exacto (timestamptz)
-    const start = new Date(`${date}T${time}`);
+    // date + time en hora de la clínica → instante exacto (timestamptz)
+    const start = fromZoneInputs(date, time, timeZone);
     const end = new Date(start.getTime() + duration * 60000);
 
     const fields = {

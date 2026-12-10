@@ -6,6 +6,7 @@ export const MY_CLINIC = gql`
     clinics {
       id
       name
+      timezone
     }
   }
 `;

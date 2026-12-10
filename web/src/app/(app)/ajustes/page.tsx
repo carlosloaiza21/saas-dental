@@ -130,8 +130,7 @@ export default function AjustesPage() {
               </Select>
             </Field>
             <p className="-mt-2 text-xs text-slate-400">
-              Por ahora la agenda usa la hora de cada computadora; pronto usará esta zona para que todos vean
-              la misma hora.
+              La agenda muestra y agenda las citas en esta zona, sin importar la hora de cada computadora.
             </p>
           </fieldset>
 
