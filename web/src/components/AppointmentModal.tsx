@@ -12,6 +12,7 @@ import {
   whatsappLink,
 } from "@/lib/format";
 import type { Appointment, AppointmentStatus, Doctor, PatientSummary } from "@/lib/types";
+import type { Role } from "@/lib/claims";
 import { PatientPicker } from "./PatientPicker";
 import { Button, ErrorBox, Field, Input, Modal, Select, Textarea } from "./ui";
 
@@ -24,10 +25,14 @@ export type AppointmentDraft =
 export function AppointmentModal({
   draft,
   doctors,
+  role,
+  myDoctorId,
   onClose,
 }: {
   draft: AppointmentDraft | null;
   doctors: Doctor[];
+  role: Role | undefined;
+  myDoctorId: string | undefined;
   onClose: () => void;
 }) {
   const [patient, setPatient] = useState<PatientSummary | null>(null);
@@ -38,6 +43,7 @@ export function AppointmentModal({
   const [status, setStatus] = useState<AppointmentStatus>("scheduled");
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
+  const [clinicalNotes, setClinicalNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const refetch = { refetchQueries: ["Agenda"], awaitRefetchQueries: true };
@@ -52,7 +58,7 @@ export function AppointmentModal({
     const activeDoctors = doctors.filter((d) => d.is_active);
     if (draft.mode === "new") {
       setPatient(null);
-      setDoctorId(draft.doctorId ?? activeDoctors[0]?.id ?? "");
+      setDoctorId(draft.doctorId ?? (role === "doctor" ? myDoctorId : activeDoctors[0]?.id) ?? "");
       setDate(toDateInput(draft.start));
       setTime(toTimeInput(draft.start));
       const mins = Math.round((draft.end.getTime() - draft.start.getTime()) / 60000);
@@ -60,6 +66,7 @@ export function AppointmentModal({
       setStatus("scheduled");
       setReason("");
       setNotes("");
+      setClinicalNotes("");
     } else {
       const a = draft.appointment;
       const start = new Date(a.starts_at);
@@ -72,12 +79,17 @@ export function AppointmentModal({
       setStatus(a.status);
       setReason(a.reason ?? "");
       setNotes(a.notes ?? "");
+      setClinicalNotes(a.clinical_notes ?? "");
     }
-  }, [draft, doctors]);
+  }, [draft, doctors, role, myDoctorId]);
 
   if (!draft) return null;
   const isEdit = draft.mode === "edit";
   const appointmentId = draft.mode === "edit" ? draft.appointment.id : null;
+  // Recepción no ve ni manda clinical_notes (Hasura se lo prohíbe)
+  const seesClinical = role === "owner" || role === "doctor";
+  // Un doctor puede ver citas de otros doctores, pero no modificarlas
+  const readOnly = role === "doctor" && isEdit && draft.appointment.doctor_id !== myDoctorId;
 
   async function save(nextStatus?: AppointmentStatus) {
     setError(null);
@@ -95,6 +107,7 @@ export function AppointmentModal({
       status: nextStatus ?? status,
       reason: reason.trim() || null,
       notes: notes.trim() || null,
+      ...(seesClinical ? { clinical_notes: clinicalNotes.trim() || null } : {}),
     };
 
     try {
@@ -111,10 +124,17 @@ export function AppointmentModal({
   }
 
   const wa = whatsappLink(patient?.phone ?? null);
-  const doctorOptions = doctors.filter((d) => d.is_active || d.id === doctorId);
+  const doctorOptions = doctors.filter(
+    (d) => (d.is_active || d.id === doctorId) && (role !== "doctor" || readOnly || d.id === myDoctorId),
+  );
 
   return (
     <Modal open title={isEdit ? "Cita" : "Nueva cita"} onClose={onClose}>
+      {readOnly && (
+        <p className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          Es una cita de otro doctor: puedes verla, pero solo él, recepción o el dueño pueden cambiarla.
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -122,6 +142,7 @@ export function AppointmentModal({
         }}
         className="space-y-4"
       >
+        <fieldset disabled={readOnly} className="space-y-4">
         <Field label="Paciente" asDiv>
           {isEdit && patient ? (
             <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
@@ -184,14 +205,25 @@ export function AppointmentModal({
         <Field label="Motivo">
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Limpieza, revisión, dolor…" />
         </Field>
-        <Field label="Notas (administrativas)">
+        <Field label="Notas administrativas (las ve todo el equipo)">
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Trae su radiografía…" />
         </Field>
+
+        {seesClinical && (
+          <Field label="Notas clínicas (solo doctores)">
+            <Textarea
+              value={clinicalNotes}
+              onChange={(e) => setClinicalNotes(e.target.value)}
+              placeholder="Diagnóstico, tratamiento realizado, indicaciones…"
+            />
+          </Field>
+        )}
+        </fieldset>
 
         <ErrorBox message={error} />
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex flex-wrap gap-2">
+          <div className={`flex flex-wrap gap-2 ${readOnly ? "hidden" : ""}`}>
             {isEdit && status !== "confirmed" && status !== "completed" && (
               <Button type="button" variant="secondary" disabled={saving} onClick={() => save("confirmed")}>
                 Confirmar
@@ -207,9 +239,11 @@ export function AppointmentModal({
             <Button type="button" variant="ghost" onClick={onClose}>
               Cerrar
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Guardando…" : "Guardar"}
-            </Button>
+            {!readOnly && (
+              <Button type="submit" disabled={saving}>
+                {saving ? "Guardando…" : "Guardar"}
+              </Button>
+            )}
           </div>
         </div>
       </form>

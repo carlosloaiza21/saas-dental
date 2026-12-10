@@ -28,11 +28,15 @@ Agenda multi-clínica para consultorios dentales: login, alta del consultorio, i
 
 ### Roles
 
-| Rol | Agenda y pacientes | Doctores | Datos de la clínica | Equipo e invitaciones |
-|---|---|---|---|---|
-| `owner` | ver, crear, editar | ver, crear, editar | ver, editar | invitar, cancelar, quitar |
-| `doctor` | ver, crear, editar | ver | ver | — |
-| `receptionist` | ver, crear, editar | ver | ver | — |
+| Rol | Agenda | Notas clínicas | Pacientes | Doctores | Datos de la clínica | Equipo e invitaciones |
+|---|---|---|---|---|---|---|
+| `owner` | ver todo; crear y editar cualquier cita | ver, escribir | ver, crear, editar | ver, crear, editar | ver, editar | invitar, cancelar, quitar |
+| `doctor` | ver todo; crear y editar **solo sus citas** | ver, escribir (solo en sus citas) | ver, crear, editar | ver | ver | — |
+| `receptionist` | ver todo; crear y editar cualquier cita | **no las ve** | ver, crear, editar | ver | ver | — |
+
+- **Notas administrativas** (`appointments.notes`, "trae su radiografía"): las ve todo el equipo.
+- **Notas clínicas** (`appointments.clinical_notes`): solo owner y doctores. Para recepción la columna no existe en Hasura.
+- Un doctor solo puede agendar para su propio perfil (el que se liga al aceptar la invitación) y no puede pasarle una cita a otro doctor.
 
 Nadie borra: pacientes y doctores se **desactivan** (`is_active`), y las citas se **cancelan** (`status`). El expediente se conserva.
 
@@ -49,7 +53,7 @@ Se piden las dos cosas (enlace + correo) para que nadie use una invitación ajen
 ## Estructura
 
 ```
-supabase/migrations/   SQL: tablas (001), roles/seguridad/hook (002) e invitaciones (003)
+supabase/migrations/   SQL: tablas (001), roles/seguridad/hook (002), invitaciones (003) y notas clínicas (004)
 hasura/metadata/       Tablas, relaciones y permisos de Hasura (versionado en git)
 docker-compose.yml     Hasura local apuntando a tu Supabase
 web/                   App Next.js
@@ -73,7 +77,7 @@ Necesitas: Node 20+, Docker Desktop y tu proyecto de Supabase.
 
 ### 1. Base de datos (Supabase)
 1. Si no lo has hecho, corre `supabase/migrations/001_schema_inicial.sql` en **SQL Editor**.
-2. Corre `supabase/migrations/002_roles_y_seguridad.sql` y luego `003_invitaciones.sql`.
+2. Corre `supabase/migrations/002_roles_y_seguridad.sql` y luego `003_invitaciones.sql` y `004_notas_clinicas.sql`.
 3. Activa el hook: **Authentication → Hooks → Customize Access Token (JWT) Claims** → Postgres → schema `public` → `custom_access_token_hook` → **Enable**.
 4. Para desarrollo, en **Authentication → Sign In / Providers → Email**, puedes desactivar **Confirm email** para no tener que confirmar cada cuenta de prueba.
 

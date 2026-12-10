@@ -114,7 +114,9 @@ export const UPDATE_PATIENT = gql`
 // ---------- Citas ----------
 // Trae las citas del rango visible en el calendario, con su paciente (relación).
 export const AGENDA = gql`
-  query Agenda($from: timestamptz!, $to: timestamptz!) {
+  # $withClinical = false para recepción: en Hasura ese rol no tiene la columna
+  # clinical_notes, y pedirla haría fallar toda la query.
+  query Agenda($from: timestamptz!, $to: timestamptz!, $withClinical: Boolean!) {
     appointments(
       where: { starts_at: { _gte: $from, _lt: $to } }
       order_by: { starts_at: asc }
@@ -125,6 +127,7 @@ export const AGENDA = gql`
       status
       reason
       notes
+      clinical_notes @include(if: $withClinical)
       doctor_id
       patient_id
       patient {

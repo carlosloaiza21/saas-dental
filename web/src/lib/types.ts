@@ -43,6 +43,8 @@ export type Appointment = {
   status: AppointmentStatus;
   reason: string | null;
   notes: string | null;
+  // Solo llega para owner y doctor (recepción no tiene permiso sobre la columna)
+  clinical_notes?: string | null;
   doctor_id: string;
   patient_id: string;
   patient: PatientSummary;

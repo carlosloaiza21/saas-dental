@@ -11,6 +11,11 @@ object_relationships:
 - name: doctor
   using:
     foreign_key_constraint_on: doctor_id
+# Reglas por rol:
+# - owner:        todo en su clínica, incluidas las notas clínicas.
+# - doctor:       VE toda la agenda de la clínica (con notas clínicas), pero solo
+#                 CREA y EDITA citas de su propio perfil (doctor.user_id = él).
+# - receptionist: crea y edita cualquier cita, pero NO ve ni escribe clinical_notes.
 select_permissions:
 - role: owner
   permission:
@@ -27,6 +32,7 @@ select_permissions:
     - status
     - reason
     - notes
+    - clinical_notes
     filter:
       clinic_id:
         _eq: X-Hasura-Clinic-Id
@@ -46,6 +52,7 @@ select_permissions:
     - status
     - reason
     - notes
+    - clinical_notes
     filter:
       clinic_id:
         _eq: X-Hasura-Clinic-Id
@@ -93,6 +100,7 @@ insert_permissions:
     - status
     - reason
     - notes
+    - clinical_notes
 - role: doctor
   permission:
     check:
@@ -103,8 +111,11 @@ insert_permissions:
           clinic_id:
             _eq: X-Hasura-Clinic-Id
       - doctor:
-          clinic_id:
-            _eq: X-Hasura-Clinic-Id
+          _and:
+          - clinic_id:
+              _eq: X-Hasura-Clinic-Id
+          - user_id:
+              _eq: X-Hasura-User-Id
     set:
       clinic_id: X-Hasura-Clinic-Id
       created_by: X-Hasura-User-Id
@@ -116,6 +127,7 @@ insert_permissions:
     - status
     - reason
     - notes
+    - clinical_notes
 - role: receptionist
   permission:
     check:
@@ -149,6 +161,7 @@ update_permissions:
     - status
     - reason
     - notes
+    - clinical_notes
     filter:
       clinic_id:
         _eq: X-Hasura-Clinic-Id
@@ -171,9 +184,16 @@ update_permissions:
     - status
     - reason
     - notes
+    - clinical_notes
+    # filter: qué filas puede tocar (solo sus citas)
     filter:
-      clinic_id:
-        _eq: X-Hasura-Clinic-Id
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      - doctor:
+          user_id:
+            _eq: X-Hasura-User-Id
+    # check: cómo deben quedar (no puede "pasarle" la cita a otro doctor)
     check:
       _and:
       - clinic_id:
@@ -182,8 +202,11 @@ update_permissions:
           clinic_id:
             _eq: X-Hasura-Clinic-Id
       - doctor:
-          clinic_id:
-            _eq: X-Hasura-Clinic-Id
+          _and:
+          - clinic_id:
+              _eq: X-Hasura-Clinic-Id
+          - user_id:
+              _eq: X-Hasura-User-Id
 - role: receptionist
   permission:
     columns:
