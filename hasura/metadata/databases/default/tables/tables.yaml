@@ -1,5 +1,6 @@
 - "!include public_clinics.yaml"
 - "!include public_clinic_members.yaml"
+- "!include public_clinic_invitations.yaml"
 - "!include public_doctors.yaml"
 - "!include public_patients.yaml"
 - "!include public_appointments.yaml"

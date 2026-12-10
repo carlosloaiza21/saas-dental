@@ -152,3 +152,61 @@ export const UPDATE_APPOINTMENT = gql`
     }
   }
 `;
+
+// ---------- Equipo e invitaciones (solo owner) ----------
+export const TEAM = gql`
+  query Team {
+    clinic_members(order_by: { created_at: asc }) {
+      id
+      user_id
+      email
+      role
+      created_at
+    }
+    clinic_invitations(
+      where: { accepted_at: { _is_null: true }, revoked_at: { _is_null: true } }
+      order_by: { created_at: desc }
+    ) {
+      id
+      email
+      role
+      token
+      expires_at
+      doctor {
+        id
+        first_name
+        last_name
+      }
+    }
+    doctors(where: { user_id: { _is_null: true }, is_active: { _eq: true } }, order_by: { first_name: asc }) {
+      id
+      first_name
+      last_name
+    }
+  }
+`;
+
+export const CREATE_INVITATION = gql`
+  mutation CreateInvitation($object: clinic_invitations_insert_input!) {
+    insert_clinic_invitations_one(object: $object) {
+      id
+      token
+    }
+  }
+`;
+
+export const REVOKE_INVITATION = gql`
+  mutation RevokeInvitation($id: uuid!) {
+    update_clinic_invitations_by_pk(pk_columns: { id: $id }, _set: { revoked_at: "now()" }) {
+      id
+    }
+  }
+`;
+
+export const REMOVE_MEMBER = gql`
+  mutation RemoveMember($id: uuid!) {
+    delete_clinic_members_by_pk(id: $id) {
+      id
+    }
+  }
+`;

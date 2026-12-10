@@ -14,7 +14,19 @@ select_permissions:
     - clinic_id
     - user_id
     - role
+    - email
     filter:
       clinic_id:
         _eq: X-Hasura-Clinic-Id
     allow_aggregations: true
+# El owner puede sacar a alguien del equipo (nunca a un owner, o sea, a sí mismo).
+# Ojo: su token sigue siendo válido hasta que expire (~1 hora).
+delete_permissions:
+- role: owner
+  permission:
+    filter:
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      - role:
+          _neq: owner

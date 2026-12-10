@@ -12,6 +12,7 @@ const NAV = [
   { href: "/agenda", label: "Agenda", icon: "📅" },
   { href: "/pacientes", label: "Pacientes", icon: "🧑" },
   { href: "/doctores", label: "Doctores", icon: "🩺" },
+  { href: "/equipo", label: "Equipo", icon: "👥", ownerOnly: true },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -42,7 +43,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <span className="truncate text-sm font-semibold">{clinicName}</span>
         </div>
         <nav className="flex gap-1 px-2 pb-2 md:flex-col">
-          {NAV.map((item) => {
+          {NAV.filter((item) => !item.ownerOnly || claims?.role === "owner").map((item) => {
             const active = pathname.startsWith(item.href);
             return (
               <Link

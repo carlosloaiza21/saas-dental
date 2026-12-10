@@ -1,0 +1,66 @@
+table:
+  name: clinic_invitations
+  schema: public
+object_relationships:
+- name: clinic
+  using:
+    foreign_key_constraint_on: clinic_id
+- name: doctor
+  using:
+    foreign_key_constraint_on: doctor_id
+# Solo el owner ve y maneja invitaciones.
+# Aceptar una invitación NO pasa por aquí: lo hace /api/invitations/accept
+# con el admin secret, porque el invitado todavía no pertenece a la clínica.
+select_permissions:
+- role: owner
+  permission:
+    columns:
+    - id
+    - created_at
+    - clinic_id
+    - email
+    - role
+    - doctor_id
+    - token
+    - expires_at
+    - accepted_at
+    - revoked_at
+    filter:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
+insert_permissions:
+- role: owner
+  permission:
+    check:
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      # Si trae doctor, tiene que ser de la misma clínica
+      - _or:
+        - doctor_id:
+            _is_null: true
+        - doctor:
+            clinic_id:
+              _eq: X-Hasura-Clinic-Id
+    set:
+      clinic_id: X-Hasura-Clinic-Id
+      created_by: X-Hasura-User-Id
+    columns:
+    - email
+    - role
+    - doctor_id
+# "Revocar" = llenar revoked_at. Solo invitaciones que nadie ha aceptado.
+update_permissions:
+- role: owner
+  permission:
+    columns:
+    - revoked_at
+    filter:
+      _and:
+      - clinic_id:
+          _eq: X-Hasura-Clinic-Id
+      - accepted_at:
+          _is_null: true
+    check:
+      clinic_id:
+        _eq: X-Hasura-Clinic-Id
